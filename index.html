@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laporan Interaktif - Refleksi Kemah Ilmiah I</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Chosen Palette: Stone, Teal, and Amber accents -->
+    <!-- 
+    Application Structure Plan: 
+    Saya merancang SPA ini menggunakan struktur navigasi berbasis "Tab" yang jelas (Ringkasan, Analisis Sentimen, Kritik & Harapan, Metodologi). 
+    Struktur ini dipilih karena memprioritaskan usabilitas. Pengguna (misal: guru/panitia) dapat langsung mengakses bagian paling penting ("Ringkasan" yang berisi Temuan Utama & Rekomendasi) sebagai halaman default. 
+    Struktur ini memisahkan "apa yang dirasakan siswa" (Sentimen) dari "apa yang mereka inginkan" (Kritik & Harapan), membuatnya lebih mudah dicerna daripada laporan linear. 
+    Navigasi di-handle oleh JavaScript untuk menampilkan/menyembunyikan bagian konten (`div`) secara dinamis, menciptakan pengalaman SPA yang mulus tanpa memuat ulang halaman.
+    -->
+    <!-- 
+    Visualization & Content Choices:
+    1.  Data Kuantitatif (Q3 Harapan): Goal=Perbandingan. Viz=Chart.js Horizontal Bar Chart (`<canvas>`). Interaction=Tooltips on hover (menampilkan jumlah & persentase). Justification=Visualisasi bar horizontal adalah cara paling jelas untuk membandingkan proporsi kritik yang berbeda.
+    2.  Data Kualitatif (Q1, Q2, Q3 Quotes): Goal=Informasi & Konteks. Viz=Kartu (HTML/Tailwind) & Daftar Kutipan. Interaction=Tidak ada (statis). Justification=Kutipan langsung memberikan "rasa" data yang tidak bisa disampaikan oleh grafik.
+    3.  Temuan Utama & Rekomendasi: Goal=Menyajikan kesimpulan. Viz=Kartu (HTML/Tailwind) dengan ikon Unicode (💡, 🎯). Interaction=Tidak ada (statis). Justification=Format kartu memecah kesimpulan kompleks menjadi bagian-bagian yang mudah dipindai (scannable).
+    4.  Metodologi: Goal=Penjelasan Latar Belakang. Viz=Daftar berurutan (HTML/Tailwind). Interaction=Tidak ada (statis). Justification=Menyajikan proses 5 langkah secara linear adalah cara paling logis.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 700px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 400px;
+            max-height: 450px;
+        }
+        
+        @media (max-width: 640px) {
+            .chart-container {
+                height: 350px;
+                max-height: 400px;
+            }
+        }
+
+        .nav-btn {
+            @apply px-4 py-2 md:px-6 md:py-3 text-sm md:text-base font-semibold rounded-full shadow-sm border transition-all duration-200 ease-in-out whitespace-nowrap uppercase;
+            @apply text-stone-700 bg-white border-stone-200 hover:bg-stone-50 hover:shadow-md;
+        }
+        
+        .nav-btn.active {
+            @apply bg-green-600 text-white border-green-600 shadow-lg hover:bg-green-700;
+        }
+
+        /* Tema Ringkasan (Teal) - Dihapus */
+        /* Tema Sentimen (Blue) - Dihapus */
+        /* Tema Harapan (Amber) - Dihapus */
+        /* Tema Metodologi (Stone) - Dihapus */
+
+        .content-section {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        /* Animasi bounce baru saat tombol diklik */
+        @keyframes clickBounce {
+            0% { transform: scale(1); }
+            50% { transform: scale(0.95); }
+            100% { transform: scale(1); }
+        }
+        .nav-btn-bounce {
+            animation: clickBounce 0.3s ease-in-out;
+        }
+
+        .card {
+            @apply bg-white p-6 rounded-xl shadow-lg border border-stone-200 transition-all duration-300 hover:shadow-xl;
+        }
+        
+        .card-title {
+            @apply text-lg font-bold text-teal-700 mb-2;
+        }
+
+        .icon-circle {
+            @apply w-12 h-12 rounded-full flex items-center justify-center float-left mr-4;
+        }
+
+        /* Animasi bounce mengambang baru */
+        @keyframes continuousBounce {
+          0%, 100% {
+            transform: translateY(0);
+            animation-timing-function: ease-in-out;
+          }
+          50% {
+            transform: translateY(-12px);
+            animation-timing-function: ease-in-out;
+          }
+        }
+        .floating-bounce {
+          animation: continuousBounce 2.5s infinite;
+        }
+    </style>
+</head>
+<body class="bg-stone-50 font-sans text-stone-800 antialiased">
+
+    <main class="container mx-auto p-4 md:p-8 max-w-6xl">
+        
+        <!-- Header -->
+        <header class="text-center mb-8 md:mb-10 pb-8 border-b border-stone-200">
+            <img src="https://ik.imagekit.io/ammank94/Ammank/Logo%20YPS,%20GRS,%20Cambride.png?updatedAt=1761665128456" 
+                 alt="Logo Sekolah YPS" 
+                 class="h-16 w-auto mx-auto mb-4"
+                 onerror="this.style.display='none'">
+            <h1 class="text-3xl md:text-4xl font-bold text-teal-700 mb-2">LAPORAN ANALISIS DATA</h1>
+            <p class="text-lg md:text-xl text-stone-500">Refleksi Kemah Ilmiah I (N=83 Siswa)</p>
+        </header>
+
+        <!-- Navigasi Tab -->
+        <nav class="flex justify-center mb-8 md:mb-10 overflow-x-auto">
+            <div class="flex flex-wrap justify-center gap-2 md:gap-4">
+                <button class="nav-btn active" data-target="section-ringkasan">Ringkasan Eksekutif</button>
+                <button class="nav-btn" data-target="section-sentimen">Analisis Sentimen</button>
+                <button class="nav-btn" data-target="section-harapan">Kritik & Harapan (Q3)</button>
+                <button class="nav-btn" data-target="section-metodologi">Metodologi</button>
+            </div>
+        </nav>
+
+        <!-- Konten Dinamis -->
+        <div class="p-1">
+
+            <!-- 1. Section: Ringkasan Eksekutif (Default) -->
+            <section id="section-ringkasan" class="content-section space-y-12 py-8">
+                <div>
+                    <h2 class="text-3xl font-bold text-stone-800 mb-4">Ringkasan Eksekutif</h2>
+                    <p class="text-lg text-stone-600 leading-relaxed max-w-4xl">
+                        Bagian ini merangkum temuan paling krusial dan rekomendasi strategis yang dapat ditindaklanjuti dari hasil analisis 83 respons siswa.
+                    </p>
+                </div>
+                
+                <!-- Temuan Utama -->
+                <div>
+                    <h3 class="text-2xl font-bold text-stone-800 mb-6 flex items-center">
+                        <span class="text-2xl mr-3">💡</span>Temuan Utama
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="card bg-teal-50/50 border-teal-200">
+                            <h4 class="text-lg font-bold text-teal-800 mb-2">1. Sukses Secara Afektif & Sosial</h4>
+                            <p class="text-stone-700">Kemah ini sukses besar menciptakan pengalaman "seru". Nilai jual utamanya di mata siswa adalah <strong>"kebersamaan"</strong> dan interaksi sosial. Ini adalah fondasi kuat yang harus dipertahankan.</p>
+                        </div>
+                        <div class="card bg-amber-50/50 border-amber-200">
+                            <h4 class="text-lg font-bold text-amber-800 mb-2">2. Kritik pada Metode, Bukan Konten</h4>
+                            <p class="text-stone-700">Siswa tidak menolak KTI, mereka merasa terbantu. Kritik tajam ditujukan pada <strong>metode penyampaian</strong>. Mereka jenuh dengan ceramah pasif ("monoton", "yapping") dan menuntut bimbingan praktis.</p>
+                        </div>
+                        <div class="card bg-red-50/50 border-red-200">
+                            <h4 class="text-lg font-bold text-red-800 mb-2">3. <i>Pain Points</i> Logistik yang Jelas</h4>
+                            <p class="text-stone-700">Dua keluhan logistik paling dominan adalah <strong>(A) Durasi</strong> (26.5% ingin lebih lama) dan <strong>(B) Tempat Tidur</strong> (13.3% menolak digabung antar kelas).</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Rekomendasi Strategis -->
+                <div>
+                    <h3 class="text-2xl font-bold text-stone-800 mb-6 flex items-center">
+                        <span class="text-2xl mr-3">🎯</span>Rekomendasi Strategis
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="card">
+                            <h4 class="card-title">1. Atasi Logistik Tidur</h4>
+                            <p class="text-stone-700"><strong>Masalah:</strong> 13.3% siswa menolak tidur digabung antar kelas. <br><strong>Rekomendasi:</strong> Kaji ulang kemungkinan untuk memfasilitasi <strong>tidur per kelas</strong>. Ini adalah perubahan logistik sederhana yang akan berdampak besar pada kepuasan siswa.</p>
+                        </div>
+                        <div class="card">
+                            <h4 class="card-title">2. "Flip" Metode Pengajaran</h4>
+                            <p class="text-stone-700"><strong>Masalah:</strong> 15.7% siswa jenuh dengan ceramah pasif. <br><strong>Rekomendasi:</strong> Ubah rasio sesi. Kurangi ceramah klasikal, perbanyak <strong><i>workshop</i> praktek</strong> atau <i>coaching clinic</i> per kelompok (seperti bimbingan "Bu Mila" yang dipuji).</p>
+                        </div>
+                        <div class="card">
+                            <h4 class="card-title">3. Siasati Jadwal</h4>
+                            <p class="text-stone-700"><strong>Masalah:</strong> Siswa lelah (jadwal sampai malam) namun sekaligus merasa kurang (26.5% minta tambah hari). <br><strong>Rekomendasi:</strong> Selesaikan sesi formal lebih awal. Untuk memenuhi keinginan durasi, pertimbangkan <strong>memperpanjang kemah</strong> (misal: 3H2M) jika memungkinkan.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. Section: Analisis Sentimen (Hidden) -->
+            <section id="section-sentimen" class="content-section hidden space-y-12 py-8">
+                <div>
+                    <h2 class="text-3xl font-bold text-stone-800 mb-4">Analisis Sentimen (Q1 & Q2)</h2>
+                    <p class="text-lg text-stone-600 leading-relaxed max-w-4xl">
+                        Bagian ini membedah "rasa" atau emosi di balik respons siswa. Ini menjawab pertanyaan: "Bagaimana kesan umum mereka?" (Q1) dan "Momen spesifik apa yang paling berkesan bagi mereka?" (Q2).
+                    </p>
+                </div>
+
+                <!-- Q1: Kesan Umum -->
+                <div class="card">
+                    <h3 class="text-xl font-bold text-stone-800 mb-4">Q1: "Menurut anda bagaimana kemah ilmiah I tahun ini?"</h3>
+                    <div class="flex flex-wrap gap-4">
+                        <div class="flex-1 min-w-[200px] p-4 bg-green-50 rounded-lg border border-green-200">
+                            <span class="inline-block bg-green-100 text-green-800 text-sm font-medium px-3 py-1 rounded-full mb-3">Sentimen Dominan (Positif)</span>
+                            <p class="text-stone-700">Mayoritas: <strong>"seru", "menyenangkan", "baik",</strong> dan <strong>"bermanfaat"</strong>. Ini menunjukkan acara sukses besar.</p>
+                        </div>
+                        <div class="flex-1 min-w-[200px] p-4 bg-yellow-50 rounded-lg border border-yellow-200">
+                            <span class="inline-block bg-yellow-100 text-yellow-800 text-sm font-medium px-3 py-1 rounded-full mb-3">Sentimen Minoritas (Campuran)</span>
+                            <p class="text-stone-700">Beberapa memuji dengan kualifikasi "tapi...". <br><em>Contoh: "Sebenarnya acaranya bagus, tapi siswanya kurang disiplin".</em></p>
+                        </div>
+                        <div class="flex-1 min-w-[200px] p-4 bg-red-50 rounded-lg border border-red-200">
+                            <span class="inline-block bg-red-100 text-red-800 text-sm font-medium px-3 py-1 rounded-full mb-3">Sentimen Minoritas (Negatif)</span>
+                            <p class="text-stone-700">Sebagian kecil merasa <em>"Melelahkan"</em>, <em>"kurang asik"</em>, atau <em>"biasa saja"</em>.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Q2: Hal Berkesan -->
+                <div>
+                    <h3 class="text-2xl font-bold text-stone-800 mb-4">Q2: "Hal berkesan apa yang anda alami?"</h3>
+                    <p class="text-lg text-stone-600 mb-6 max-w-4xl">Analisis tematik menunjukkan hal yang paling berkesan bagi siswa terbagi menjadi tiga kelompok utama:</p>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="card">
+                            <div class="icon-circle bg-teal-100 text-teal-600">
+                                <span class="text-3xl">👥</span>
+                            </div>
+                            <h4 class="text-lg font-bold text-teal-800 mb-2 mt-2">Aspek Sosial</h4>
+                            <p class="text-stone-700">Nilai jual emosional tertinggi. Siswa sangat menghargai momen kebersamaan.</p>
+                            <ul class="list-disc list-inside text-stone-600 mt-3 space-y-1">
+                                <li>"Kebersamaan teman sekelas"</li>
+                                <li>"Tidur bersama teman"</li>
+                                <li>"Quality time"</li>
+                                <li>"Semakin akrab"</li>
+                            </ul>
+                        </div>
+                        <div class="card">
+                            <div class="icon-circle bg-blue-100 text-blue-600">
+                                <span class="text-3xl">🎓</span>
+                            </div>
+                            <h4 class="text-lg font-bold text-blue-800 mb-2 mt-2">Aspek Akademik</h4>
+                            <p class="text-stone-700">Siswa menghargai momen pembelajaran, terutama yang bersifat personal dan praktis.</p>
+                             <ul class="list-disc list-inside text-stone-600 mt-3 space-y-1">
+                                <li>"Mendapat pengetahuan baru"</li>
+                                <li>"Lebih mengerti konsep KTI"</li>
+                                <li>"Dibantu Bu Mila susun Bab 1-2"</li>
+                            </ul>
+                        </div>
+                         <div class="card">
+                            <div class="icon-circle bg-amber-100 text-amber-600">
+                                <span class="text-3xl">🍽️</span>
+                            </div>
+                            <h4 class="text-lg font-bold text-amber-800 mb-2 mt-2">Aspek Logistik</h4>
+                            <p class="text-stone-700">Faktor kenyamanan dasar ini berkontribusi signifikan pada sentimen positif siswa.</p>
+                             <ul class="list-disc list-inside text-stone-600 mt-3 space-y-1">
+                                <li>"Saya dapat makan banyak"</li>
+                                <li>"Konsumsi nya banyak"</li>
+                                <li>"Makanan dan snacknya banyak"</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. Section: Kritik & Harapan (Hidden) -->
+            <section id="section-harapan" class="content-section hidden space-y-12 py-8">
+                <div>
+                    <h2 class="text-3xl font-bold text-stone-800 mb-4">Kritik & Harapan Siswa (Q3)</h2>
+                    <p class="text-lg text-stone-600 leading-relaxed max-w-4xl">
+                        Ini adalah bagian terpenting untuk perbaikan. Pertanyaan "Apa harapan anda?" mengungkap *pain points* dan kritik konstruktif dari siswa.
+                    </p>
+                </div>
+                
+                <!-- Chart -->
+                <div>
+                    <h3 class="text-2xl font-bold text-stone-800 mb-6 text-center">Visualisasi Kategori Harapan Siswa (N=83)</h3>
+                    <div class="chart-container">
+                        <canvas id="harapanChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Analisis Kualitatif Harapan -->
+                <div>
+                    <h3 class="text-2xl font-bold text-stone-800 mb-6">Analisis Kualitatif Mendalam</h3>
+                    <p class="text-lg text-stone-600 mb-6 max-w-4xl">Grafik di atas menunjukkan *apa* yang siswa inginkan. Kutipan di bawah ini menunjukkan *mengapa* mereka menginginkannya, langsung dari suara mereka:</p>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="card border-amber-200">
+                            <h4 class="text-lg font-bold text-amber-800 mb-2">Kritik Metode (15.7%)</h4>
+                            <p class="text-stone-700">Siswa jenuh dengan ceramah pasif dan menuntut bimbingan praktis.</p>
+                            <ul class="list-disc list-inside text-stone-600 mt-3 space-y-2">
+                                <li>"pemateri... [lebih baik] mengajarkan kami cara menyusun KTI daripada hanya menyampaikan materi"</li>
+                                <li>"materinya tidak hanya sekedar di jelaskan tapi bisa langsung di kerjakan"</li>
+                                <li>"pemateri lebih banyak memberikan materi bukan cuma yapping"</li>
+                            </ul>
+                        </div>
+                        <div class="card border-teal-200">
+                            <h4 class="text-lg font-bold text-teal-800 mb-2">Kritik Durasi & Jadwal (26.5%)</h4>
+                            <p class="text-stone-700">Sentimen campuran: ingin lebih lama karena seru, tapi juga lelah karena jadwal padat.</p>
+                             <ul class="list-disc list-inside text-stone-600 mt-3 space-y-2">
+                                <li>"tambahkan harinyaaa"</li>
+                                <li>"minimal 3 hari 2 malam"</li>
+                                <li>"materi tidak sampe malam"</li>
+                                <li>"jam tidur di percepat"</li>
+                                <li>"banyak waktu untuk refreshing"</li>
+                            </ul>
+                        </div>
+                         <div class="card border-red-200">
+                            <h4 class="text-lg font-bold text-red-800 mb-2">Kritik Logistik Tidur (13.3%)</h4>
+                            <p class="text-stone-700">Ini adalah *pain point* spesifik yang memengaruhi kenyamanan dan aspek sosial.</p>
+                             <ul class="list-disc list-inside text-stone-600 mt-3 space-y-2">
+                                <li>"tidur per kelas dan tidak di gabung"</li>
+                                <li>"mau tidur sama teman kelas saja, jangan digabung"</li>
+                                <li>"tidur nya harus dikelas masing-masing"</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+            
+            <!-- 4. Section: Metodologi (Hidden) -->
+            <section id="section-metodologi" class="content-section hidden py-8">
+                <div>
+                    <h2 class="text-3xl font-bold text-stone-800 mb-4">Kerangka Kerja Analisis (Metodologi)</h2>
+                    <p class="text-lg text-stone-600 leading-relaxed mb-6 max-w-4xl">
+                        Temuan dalam laporan ini didasarkan pada proses analisis data kualitatif 5 langkah yang sistematis.
+                    </p>
+                </div>
+                <div class="space-y-4">
+                    <div class="card">
+                        <h4 class="text-lg font-bold text-stone-700 mb-2">Fase 1: Persiapan (Pembersihan Data)</h4>
+                        <p class="text-stone-700">Mengekspor data mentah dan melakukan *scanning* awal. Respons yang tidak relevan (misal: "tidak tahu", "ok") diidentifikasi dan dipisahkan agar tidak mengganggu proses *coding*.</p>
+                    </div>
+                    <div class="card">
+                        <h4 class="text-lg font-bold text-stone-700 mb-2">Fase 2: Eksplorasi (Familiarisasi Data)</h4>
+                        <p class="text-stone-700">Membaca setiap respons secara menyeluruh untuk "merasakan" data. Pada fase ini, analis menahan diri untuk tidak menyimpulkan, melainkan hanya mencatat tema umum dan nada bicara (sentimen) siswa.</p>
+                    </div>
+                    <div class="card">
+                        <h4 class="text-lg font-bold text-stone-700 mb-2">Fase 3: Inti (Coding & Kategori)</h4>
+                        <p class="text-stone-700">Membuat serangkaian "kode" atau "kategori" untuk melabeli setiap respons (misal: [Metode], [Logistik]). Ini mengubah data teks kualitatif menjadi kategori yang terstruktur.</p>
+                    </div>
+                    <div class="card">
+                        <h4 class="text-lg font-bold text-stone-700 mb-2">Fase 4: Kuantifikasi (Mengubah Kode Menjadi Angka)</h4>
+                        <p class="text-stone-700">Menggunakan Pivot Table atau hitungan manual untuk menghitung berapa kali setiap kode muncul. Ini mengubah data kualitatif menjadi data kuantitatif yang dapat divisualisasikan.</p>
+                    </div>
+                    <div class="card">
+                        <h4 class="text-lg font-bold text-stone-700 mb-2">Fase 5: Kesimpulan (Interpretasi & Tindak Lanjut)</h4>
+                        <p class="text-stone-700">Menerjemahkan angka dan kategori kembali menjadi narasi. Kesimpulan yang baik harus spesifik, didukung oleh data, dan menghasilkan rekomendasi yang dapat ditindaklanjuti (*actionable*).</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Footer -->
+        <footer class="text-center mt-16 pt-12 text-stone-500 text-sm border-t border-stone-200">
+            <p>Laporan Interaktif ini dibuat berdasarkan Analisis Data Kualitatif.</p>
+            <p>&copy; 2025 Analisis Data Kemah Ilmiah 1. Dikembangkan oleh Abdul Rahman, S.Pd., M.Pd.</p>
+        </footer>
+    </main>
+
+    <!-- Gambar Mengambang -->
+    <div class="fixed bottom-5 right-5 z-50 w-24 h-24 p-1 bg-white rounded-full shadow-2xl floating-bounce">
+        <img src="https://ik.imagekit.io/ammank94/Ammank/Abdul_Rahman-1-removebg-preview.png?updatedAt=1761664917168" 
+             alt="Foto Abdul Rahman" 
+             class="w-full h-full rounded-full object-contain"
+             onerror="this.style.display='none'">
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // --- Data Storage ---
+            const totalSiswa = 83;
+            const harapanData = {
+                labels: [
+                    "[Durasi] Ingin lebih lama",
+                    "[Metode Pengajaran] Ingin lebih banyak praktek",
+                    "[Logistik Tidur] Ingin tidur per kelas",
+                    "[Lain-lain]",
+                    "[Kosong / Non-Relevan]",
+                    "[Puas / Tidak Ada]"
+                ],
+                counts: [22, 13, 11, 10, 6, 5]
+            };
+            
+            // --- Chart.js Logic ---
+            function createHarapanChart() {
+                const ctx = document.getElementById('harapanChart');
+                if (!ctx) return;
+
+                new Chart(ctx.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: harapanData.labels,
+                        datasets: [{
+                            label: 'Jumlah Siswa',
+                            data: harapanData.counts,
+                            backgroundColor: [
+                                'rgba(13, 148, 136, 0.6)', // teal-600
+                                'rgba(245, 158, 11, 0.6)', // amber-500
+                                'rgba(220, 38, 38, 0.6)',  // red-600
+                                'rgba(107, 114, 128, 0.6)', // gray-500
+                                'rgba(163, 163, 163, 0.4)', // neutral-400
+                                'rgba(5, 150, 105, 0.6)'   // emerald-600
+                            ],
+                            borderColor: [
+                                'rgba(13, 148, 136, 1)',
+                                'rgba(245, 158, 11, 1)',
+                                'rgba(220, 38, 38, 1)',
+                                'rgba(107, 114, 128, 1)',
+                                'rgba(163, 163, 163, 1)',
+                                'rgba(5, 150, 105, 1)'
+                            ],
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: 'Jumlah Respons Siswa'
+                                }
+                            },
+                            y: {
+                                grid: {
+                                    display: false
+                                }
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                display: false
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        const count = context.raw;
+                                        const percentage = ((count / totalSiswa) * 100).toFixed(1);
+                                        return ` ${count} siswa (${percentage}%)`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // --- Navigation Logic ---
+            const navButtons = document.querySelectorAll('.nav-btn');
+            const sections = document.querySelectorAll('.content-section');
+
+            function showSection(targetId) {
+                sections.forEach(section => {
+                    if (section.id === targetId) {
+                        section.classList.remove('hidden');
+                    } else {
+                        section.classList.add('hidden');
+                    }
+                });
+                
+                navButtons.forEach(btn => {
+                    if (btn.dataset.target === targetId) {
+                        btn.classList.add('active');
+                    } else {
+                        btn.classList.remove('active');
+                    }
+                });
+            }
+
+            navButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    // --- Logika Animasi Bounce ---
+                    // Hapus kelas (jika ada) untuk memastikan animasi bisa ter-trigger ulang
+                    btn.classList.remove('nav-btn-bounce');
+                    
+                    // Gunakan trik kecil untuk me-restart animasi
+                    requestAnimationFrame(() => {
+                        btn.classList.add('nav-btn-bounce');
+                    });
+                    
+                    // Hapus kelas setelah animasi selesai
+                    setTimeout(() => {
+                        btn.classList.remove('nav-btn-bounce');
+                    }, 300); // Durasi animasi (0.3s)
+                    // --- Akhir Logika Animasi ---
+
+                    showSection(btn.dataset.target);
+                });
+            });
+
+            // --- Initial Load ---
+            createHarapanChart();
+            showSection('section-ringkasan'); // Tampilkan ringkasan sebagai default
+
+        });
+    </script>
+</body>
+</html>
+
+
+
+
+
+
